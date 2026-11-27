@@ -1,4 +1,4 @@
-//! Keeps the RAM, GPU and motherboard dark while the daemon runs.
+//! Keeps the GPU and motherboard dark while the daemon runs.
 //!
 //! The boot service turns them off, but they have been seen lit again later in
 //! the same boot with nothing in the logs (RAM 2026-11-16; RAM, GPU and
@@ -8,33 +8,20 @@
 //! nothing). Switching to a neighbouring dark mode first forces a real write,
 //! so each round goes "other dark mode" -> "wanted mode". Both steps are black,
 //! so an already-dark device shows no flicker.
+//!
+//! The RAM is not in the loop: its non-Direct modes save to the stick's own
+//! flash (OpenRGB auto-save flag), so the boot service stores Custom black
+//! there and a reset comes back dark. Re-writing it every minute would wear
+//! the flash. The GPU and motherboard have no saving mode, so they stay here.
 
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-const RAM_NAME: &str = "Corsair Dominator Platinum RGB DDR5";
 const GPU_NAME: &str = "ASUS TUF Radeon RX 7900 XTX Gaming OC";
 const BOARD_NAME: &str = "ASRock X670E Taichi";
 const INTERVAL: Duration = Duration::from_secs(60);
-
-/// Device indices the OpenRGB server lists for the RAM sticks.
-fn ram_indices() -> Result<Vec<String>, String> {
-    let output = Command::new("timeout")
-        .args(["15", "openrgb", "--list-devices"])
-        .output()
-        .map_err(|error| format!("cannot run openrgb: {error}"))?;
-    if !output.status.success() {
-        return Err(format!("openrgb --list-devices failed ({})", output.status));
-    }
-    Ok(String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .filter_map(|line| line.split_once(": "))
-        .filter(|(index, name)| name.trim() == RAM_NAME && index.parse::<u32>().is_ok())
-        .map(|(index, _)| index.to_owned())
-        .collect())
-}
 
 /// Sets `device` to `first` then `last`, both black (or Off).
 fn force_dark(device: &str, first: &str, last: &str) -> Result<(), String> {
@@ -56,16 +43,9 @@ fn force_dark(device: &str, first: &str, last: &str) -> Result<(), String> {
 }
 
 fn blacken() -> Result<usize, String> {
-    let indices = ram_indices()?;
-    if indices.is_empty() {
-        return Err("no Corsair RAM listed by OpenRGB".to_owned());
-    }
-    for index in &indices {
-        force_dark(index, "Custom", "Direct")?;
-    }
     force_dark(GPU_NAME, "Static", "Off")?;
     force_dark(BOARD_NAME, "Static", "Off")?;
-    Ok(indices.len() + 2)
+    Ok(2)
 }
 
 /// Runs until `stop_flag` is set. Failures are logged and retried next round;
@@ -80,7 +60,7 @@ pub fn keep_dark(stop_flag: Arc<AtomicBool>) {
             match blacken() {
                 Ok(count) => {
                     if !logged_ok || last_error.is_some() {
-                        println!("  RGB: keeping {count} device(s) (RAM, GPU, motherboard) dark every {}s", INTERVAL.as_secs());
+                        println!("  RGB: keeping {count} device(s) (GPU, motherboard) dark every {}s", INTERVAL.as_secs());
                         logged_ok = true;
                     }
                     last_error = None;

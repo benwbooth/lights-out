@@ -67,7 +67,7 @@ done
 stick=0
 for index in $(ram_indices); do
     stick=$((stick + 1))
-    openrgb_off "Corsair RAM (stick $stick) -> black" --device "$index" --mode Direct --color 000000
+    openrgb_off "Corsair RAM (stick $stick) -> black" --device "$index" --mode Custom --color 000000
 done
 if ((stick == 0)); then
     echo "  Warning: no Corsair RAM found in OpenRGB; continuing"
