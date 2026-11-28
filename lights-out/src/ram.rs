@@ -10,7 +10,8 @@
 //! "wanted mode". Both steps are black, so an already-dark device shows no
 //! flicker.
 //!
-//! The RAM goes round less often: every RAM mode but Direct carries OpenRGB's
+//! The RAM goes through Color Pulse, the only mode tested to wake it (see
+//! `RAM_BRIDGE`), and less often: every RAM mode but Direct carries OpenRGB's
 //! auto-save flag, so each switch may write the sticks' flash. Its stored
 //! effect is no protection either (Custom black was stored and the sticks
 //! still lit up), so the switch is the only thing that keeps them dark.
@@ -28,6 +29,10 @@ const INTERVAL: Duration = Duration::from_secs(60);
 const RAM_EVERY: u32 = 10;
 /// The sticks were slow to take a switch made straight after another one.
 const RAM_SETTLE: Duration = Duration::from_secs(2);
+/// The mode the RAM passes through on the way back to Direct black. Custom
+/// black -> Direct did nothing to lit sticks (tested twice 2026-11-27); Color
+/// Pulse -> Direct turned them off both times, with no pulse visible.
+const RAM_BRIDGE: &str = "Color Pulse";
 
 /// Device indices the OpenRGB server lists for the RAM sticks.
 fn ram_indices() -> Result<Vec<String>, String> {
@@ -46,10 +51,12 @@ fn ram_indices() -> Result<Vec<String>, String> {
         .collect())
 }
 
-/// Sets `device` to `mode`, black (or Off).
+/// Sets `device` to `mode`, black (or Off, or `RAM_BRIDGE` as it is).
 fn set_dark(device: &str, mode: &str) -> Result<(), String> {
     let mut args = vec!["15", "openrgb", "--device", device, "--mode", mode];
-    if mode != "Off" {
+    // Off takes no colour; Color Pulse runs its own colours (sending black
+    // with it is untested, and the bare mode is what worked on lit RAM).
+    if mode != "Off" && mode != RAM_BRIDGE {
         args.extend(["--color", "000000"]);
     }
     let status = Command::new("timeout")
@@ -74,7 +81,7 @@ fn blacken_ram() -> Result<usize, String> {
         return Err("no Corsair RAM listed by OpenRGB".to_owned());
     }
     for index in &indices {
-        set_dark(index, "Custom")?;
+        set_dark(index, RAM_BRIDGE)?;
     }
     std::thread::sleep(RAM_SETTLE);
     for index in &indices {
