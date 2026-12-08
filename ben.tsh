@@ -1,0 +1,7 @@
+# benOS tile manifest (flake.nix equivalent)
+def tile {pkgs} =
+  name = lights-out
+  description = "Lights Out: display/RGB power automation utility"
+  kind = script
+  # Binary Nix closure fallback until native benOS packaging is self-hosted
+  nix_flake = .
