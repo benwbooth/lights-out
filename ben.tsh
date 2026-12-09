@@ -9,8 +9,8 @@ def build {out src} -> None
   out_bin = $out / bin
   out_bin.mkdir parents=True exist_ok=True
   rel = Path /build/target/release
-  for p in (rel.iterdir)
-    if (p.is_file) and not (p.is_symlink) and (((p.stat).st_mode & 0o111) != 0) and not ($p.suffix in [".so" ".a" ".rlib" ".d" ".rmeta"])
+  for p in rel.iterdir
+    if p.is_file and not p.is_symlink and (((p.stat).st_mode & 0o111) != 0) and not ($p.suffix in [".so" ".a" ".rlib" ".d" ".rmeta"])
       dst = $out_bin / $p.name
       _ = shutil.copy2 $p $dst
       dst.chmod 0o755
